@@ -1,0 +1,771 @@
+<!-- Chosen Palette: Deep-Blue Engineering (Slate, Blue, Cyan, Orange). 
+     Slate/Blue for structure/cooling, Orange for mechanical stress/warnings. 
+-->
+
+<!-- Application Structure Plan:
+    1. **Strategic Dashboard:** Overview of the "Multi-Physics" platform. KPIs now include Mechanical Accuracy. Radar chart adds "Coupling" dimension.
+    2. **Physics Core (Interactive Split):** A dedicated section comparing the two engines:
+       - **Fluid (CFD/LBM):** For Liquid Cooling, Airflow, Phase Change.
+       - **Rigid (XPBD/FEM):** For Rack Stability, Cable/Hose Dynamics, Robotics.
+    3. **Liquid Cooling Application (OCP/GB200):** Shows how the physics engines apply to real hardware (e.g., Cold Plates, Manifolds).
+    4. **Roadmap:** Milestones for both fluid thermal breakthroughs and mechanical stress tests.
+    5. **Multi-Physics Demo (Coupling):** - Inputs: Flow Rate (Fluid), Inlet Temp (Thermal).
+       - Outputs: PUE (Energy), Chip Temp (Thermal), **Pipe Vibration (Mechanical)**.
+       - Highlight: Shows that high flow helps cooling but increases mechanical risk (Leakage).
+-->
+
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Data Center Sim | Rigid-Fluid Coupling</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #f1f5f9; /* Slate-100 */
+            color: #0f172a; /* Slate-900 */
+        }
+        
+        /* Custom Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+
+        .plotly-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 500px;
+        }
+
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+            .plotly-container {
+                height: 350px;
+            }
+        }
+
+        /* Timeline connector */
+        .timeline-line::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 19px;
+            width: 2px;
+            background-color: #cbd5e1;
+            z-index: 0;
+        }
+
+        /* Toggle Switch Styling */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #0ea5e9;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #0ea5e9;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Top Navigation -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm/80 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-700 text-white p-1.5 rounded text-lg font-bold shadow-sm">ADS</div>
+                <h1 class="text-xl font-bold text-slate-800 tracking-tight">AI DataCenter Sim <span class="text-blue-600 font-normal">| <span data-i18n="header_subtitle">刚柔耦合仿真平台</span></span></h1>
+            </div>
+            <div class="flex items-center gap-4 md:gap-6">
+                <nav class="hidden md:flex space-x-5 text-sm font-medium text-slate-600">
+                    <a href="#overview" class="hover:text-blue-600 transition-colors" data-i18n="nav_overview">战略总览</a>
+                    <a href="#physics-core" class="hover:text-blue-600 transition-colors" data-i18n="nav_physics">物理内核</a>
+                    <a href="#liquid-app" class="hover:text-blue-600 transition-colors" data-i18n="nav_app">液冷应用</a>
+                    <a href="#roadmap" class="hover:text-blue-600 transition-colors" data-i18n="nav_roadmap">里程碑</a>
+                    <a href="#simulation" class="hover:text-blue-600 transition-colors" data-i18n="nav_sim">耦合演示</a>
+                </nav>
+                <button id="lang-toggle" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2 px-3 rounded border border-slate-300 transition-colors">
+                    🇺🇸 EN / 🇨🇳 中
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-16">
+
+        <!-- SECTION 1: Strategic Overview -->
+        <section id="overview" class="scroll-mt-20">
+            <div class="mb-6">
+                <h2 class="text-3xl font-bold text-slate-900 mb-4" data-i18n="overview_title">战略总览：世界级多物理场仿真</h2>
+                <p class="text-lg text-slate-600 max-w-4xl" data-i18n="overview_desc">
+                    打造对标 ANSYS/Dassault 的军工级仿真平台。核心突破在于解决 **"刚流耦合" (FSI)** 难题：既要精确计算 OCP 标准下的微通道液冷散热（流体），又要实时模拟管路震动、机架承重与机器人操作（刚体）。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-500">
+                        <div class="text-sm text-slate-500 mb-1" data-i18n="kpi_1_label">流体精度 (Fluid)</div>
+                        <div class="text-3xl font-bold text-slate-800">LBM/VOF</div>
+                        <div class="text-xs text-blue-600 mt-2" data-i18n="kpi_1_sub">支持两相沸腾换热</div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-orange-500">
+                        <div class="text-sm text-slate-500 mb-1" data-i18n="kpi_2_label">刚体精度 (Rigid)</div>
+                        <div class="text-3xl font-bold text-slate-800">XPBD</div>
+                        <div class="text-xs text-orange-600 mt-2" data-i18n="kpi_2_sub">线缆/管路柔性动力学</div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-emerald-500">
+                        <div class="text-sm text-slate-500 mb-1" data-i18n="kpi_3_label">世界级标准</div>
+                        <div class="text-3xl font-bold text-slate-800">OCP ORv3</div>
+                        <div class="text-xs text-emerald-600 mt-2" data-i18n="kpi_3_sub">兼容 Meta/Google 架构</div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-indigo-500">
+                        <div class="text-sm text-slate-500 mb-1" data-i18n="kpi_4_label">实时耦合效率</div>
+                        <div class="text-3xl font-bold text-slate-800">&gt; 60 FPS</div>
+                        <div class="text-xs text-indigo-600 mt-2" data-i18n="kpi_4_sub">AI 代理模型加速</div>
+                    </div>
+                </div>
+
+                <!-- Radar Chart -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col items-center">
+                    <h3 class="text-sm font-bold text-slate-700 w-full mb-4 border-b border-slate-100 pb-2" data-i18n="radar_title">技术能力：刚流耦合 vs 传统仿真</h3>
+                    <div class="chart-container">
+                        <canvas id="kpiRadarChart"></canvas>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 text-center" data-i18n="radar_caption">图表：本平台在多物理场耦合维度的突破。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: Physics Core (Rigid vs Fluid) -->
+        <section id="physics-core" class="scroll-mt-20">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-slate-900 mb-3" data-i18n="physics_title">双核物理引擎架构</h2>
+                <p class="text-slate-600 max-w-3xl" data-i18n="physics_desc">
+                    系统底层集成了两套顶尖求解器：处理热与流动的 **Fluid Core**，与处理结构、碰撞与震动的 **Rigid Core**。通过 FSI (Fluid-Structure Interaction) 接口实现实时数据交换。
+                </p>
+            </div>
+
+            <!-- Tab / Toggle for Physics View -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="flex border-b border-slate-200">
+                    <button class="flex-1 py-4 text-center font-bold text-blue-600 border-b-2 border-blue-600 bg-blue-50" onclick="switchPhysicsTab('fluid', this)" id="tab-fluid">
+                        🌊 <span data-i18n="tab_fluid">流体引擎 (Fluid)</span>
+                    </button>
+                    <button class="flex-1 py-4 text-center font-bold text-slate-500 hover:text-orange-600 hover:bg-orange-50 transition-colors" onclick="switchPhysicsTab('rigid', this)" id="tab-rigid">
+                        ⚙️ <span data-i18n="tab_rigid">刚体引擎 (Rigid)</span>
+                    </button>
+                </div>
+
+                <div class="p-6 md:p-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Dynamic Content Area -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <h3 class="text-xl font-bold text-slate-800" id="phys-title">Lattice Boltzmann Method (LBM)</h3>
+                        <p class="text-slate-600 leading-relaxed" id="phys-desc">
+                            针对 OCP 冷板微通道与浸没式冷却设计。相比传统 FVM，LBM 在处理复杂边界（如多孔介质、密集散热鳍片）时效率提升 10 倍，且天然支持 GPU 并行加速。
+                        </p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="phys-features">
+                            <!-- JS populated features -->
+                        </div>
+                    </div>
+
+                    <!-- Side Stats -->
+                    <div class="bg-slate-50 rounded-xl p-6 border border-slate-200">
+                        <h4 class="text-sm font-bold text-slate-500 uppercase mb-4" data-i18n="phys_solver_stats">求解器指标</h4>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="text-slate-600" data-i18n="stat_precision">计算精度</span>
+                                    <span class="font-bold text-slate-800">Double FP64</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div class="bg-blue-600 h-2 rounded-full" style="width: 95%" id="bar-precision"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span class="text-slate-600" data-i18n="stat_speed">实时性 (FPS)</span>
+                                    <span class="font-bold text-slate-800">60 Hz</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div class="bg-emerald-500 h-2 rounded-full" style="width: 85%" id="bar-speed"></div>
+                                </div>
+                            </div>
+                            <div class="pt-4 border-t border-slate-200 mt-4">
+                                <span class="text-xs font-mono text-slate-400" id="phys-tech-tag">TECH: NVIDIA CUDA / OpenCL</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: Application (OCP/Liquid) -->
+        <section id="liquid-app" class="scroll-mt-20">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-slate-900 mb-3" data-i18n="app_title">液冷与硬件应用场景</h2>
+                <p class="text-slate-600 max-w-3xl" data-i18n="app_desc">
+                    将刚体与流体技术应用于实际的 OCP 硬件标准。不仅模拟散热，还模拟安装过程中的机械应力与运行中的震动风险。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Card 1: Cold Plate -->
+                <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm hover:border-blue-400 transition-colors">
+                    <div class="text-3xl mb-4">❄️ + 🔧</div>
+                    <h3 class="font-bold text-slate-800 text-lg mb-2">DLC 冷板系统</h3>
+                    <p class="text-sm text-slate-600 mb-3" data-i18n="card_1_desc">OCP ORv3 盲插接头仿真。不仅计算流阻(Fluid)，还计算插拔力与密封圈磨损(Rigid)。</p>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded font-medium">CFD</span>
+                        <span class="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded font-medium">Contact Mech</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: Immersion -->
+                <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm hover:border-blue-400 transition-colors">
+                    <div class="text-3xl mb-4">🛁 + 🫧</div>
+                    <h3 class="font-bold text-slate-800 text-lg mb-2">两相浸没式</h3>
+                    <p class="text-sm text-slate-600 mb-3" data-i18n="card_2_desc">模拟液体沸腾(Phase Change)。气泡上升产生的流场扰动会引起细微的组件震动(Coupling)。</p>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded font-medium">VOF</span>
+                        <span class="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded font-medium">Buoyancy</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Robotics -->
+                <div class="bg-white p-6 rounded-lg border border-slate-200 shadow-sm hover:border-blue-400 transition-colors">
+                    <div class="text-3xl mb-4">🤖 + 🌊</div>
+                    <h3 class="font-bold text-slate-800 text-lg mb-2">机器人运维</h3>
+                    <p class="text-sm text-slate-600 mb-3" data-i18n="card_3_desc">服务器热插拔仿真。机械臂操作重型液冷服务器时的刚体动力学与流体管路牵引。</p>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded font-medium">Robotics</span>
+                        <span class="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded font-medium">Cable Sim</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: Roadmap -->
+        <section id="roadmap" class="scroll-mt-20">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-slate-900 mb-3" data-i18n="roadmap_title">研发里程碑 (刚柔并进)</h2>
+                <p class="text-slate-600 max-w-3xl" data-i18n="roadmap_desc">
+                    技术演进路线明确区分流体热学突破与机械刚体突破，最终实现全耦合。
+                </p>
+            </div>
+
+            <div class="relative timeline-line pl-10 space-y-8" id="roadmap-container">
+                <!-- JS Generated -->
+            </div>
+        </section>
+
+        <!-- SECTION 5: Multi-Physics Demo -->
+        <section id="simulation" class="scroll-mt-20 pb-12">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-slate-900 mb-3" data-i18n="sim_title">刚柔耦合数字孪生演示</h2>
+                <p class="text-slate-600 max-w-3xl" data-i18n="sim_desc">
+                    此演示展示了高流速带来的双刃剑效应：提高流速 (Fluid) 可以降低芯片温度，但会增加管路震动与接头应力 (Rigid)。
+                </p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 p-1">
+                <div class="bg-slate-900 text-white p-4 rounded-t-lg flex justify-between items-center">
+                    <span class="font-mono text-sm">SIM_CORE: COUPLED_FSI_SOLVER</span>
+                    <span class="text-xs bg-blue-500 px-2 py-0.5 rounded text-white font-bold">LIVE</span>
+                </div>
+                
+                <div class="p-6">
+                    <div class="flex flex-col lg:flex-row gap-8">
+                        <!-- Controls -->
+                        <div class="w-full lg:w-1/3 space-y-8">
+                            
+                            <!-- Flow Control -->
+                            <div>
+                                <label class="flex justify-between text-sm font-medium text-slate-700 mb-2">
+                                    <span data-i18n="sim_flow_label">冷却液流速 (Flow Rate)</span>
+                                    <span id="flow-val" class="text-blue-600 font-bold">40 L/min</span>
+                                </label>
+                                <input type="range" min="10" max="100" step="1" value="40" id="flow-slider" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                                <div class="text-xs text-slate-400 mt-1">影响散热效率与流体冲击力</div>
+                            </div>
+
+                            <!-- Vibration Viz (Bar) -->
+                            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                                <h4 class="text-xs font-bold text-slate-500 uppercase mb-3" data-i18n="sim_mech_stress">机械应力监测 (Mechanical Stress)</h4>
+                                
+                                <div class="mb-4">
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span>Pipe Vibration (Hz)</span>
+                                        <span id="vib-val" class="font-bold text-slate-700">12 Hz</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 rounded-full h-1.5">
+                                        <div id="vib-bar" class="bg-orange-500 h-1.5 rounded-full transition-all duration-300" style="width: 12%"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span>Leakage Risk (%)</span>
+                                        <span id="risk-val" class="font-bold text-slate-700">0.5%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 rounded-full h-1.5">
+                                        <div id="risk-bar" class="bg-red-500 h-1.5 rounded-full transition-all duration-300" style="width: 1%"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Thermal Stats -->
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-emerald-50 p-3 rounded border border-emerald-100 text-center">
+                                    <div class="text-xs text-emerald-700 mb-1">Chip Temp</div>
+                                    <div class="text-xl font-bold text-emerald-800" id="chip-temp">75°C</div>
+                                </div>
+                                <div class="bg-blue-50 p-3 rounded border border-blue-100 text-center">
+                                    <div class="text-xs text-blue-700 mb-1">PUE</div>
+                                    <div class="text-xl font-bold text-blue-800" id="pue-val">1.12</div>
+                                </div>
+                            </div>
+
+                            <div id="status-box" class="text-sm font-medium p-3 rounded bg-slate-100 text-slate-600 text-center transition-colors duration-300">
+                                System Stable
+                            </div>
+                        </div>
+
+                        <!-- Visualization (Plotly) -->
+                        <div class="w-full lg:w-2/3 bg-slate-50 border border-slate-200 rounded flex items-center justify-center relative">
+                            <div class="plotly-container">
+                                <div id="coupledChart"></div>
+                            </div>
+                            <!-- Overlay Label -->
+                            <div class="absolute top-4 right-4 bg-white/80 backdrop-blur px-2 py-1 rounded text-xs font-mono border border-slate-200 shadow-sm">
+                                View: Thermal Distribution
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-900 text-slate-400 py-12 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="font-medium text-white mb-2" data-i18n="footer_title">AI Data Center Simulation Project</p>
+            <p class="text-sm" data-i18n="footer_subtitle">Rigid-Fluid Coupling | OCP Standards | Military Grade</p>
+            <p class="text-xs mt-8 text-slate-600">© 2025 Internal Research Document. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Logic -->
+    <script>
+        // --- I18N DATA ---
+        let currentLang = 'zh';
+        const i18n = {
+            zh: {
+                header_subtitle: "刚柔耦合仿真平台",
+                nav_overview: "战略总览",
+                nav_physics: "物理内核",
+                nav_app: "液冷应用",
+                nav_roadmap: "里程碑",
+                nav_sim: "耦合演示",
+                overview_title: "战略总览：世界级多物理场仿真",
+                overview_desc: "打造对标 ANSYS/Dassault 的军工级仿真平台。核心突破在于解决 **'刚流耦合' (FSI)** 难题：既要精确计算 OCP 标准下的微通道液冷散热（流体），又要实时模拟管路震动、机架承重与机器人操作（刚体）。",
+                kpi_1_label: "流体精度 (Fluid)",
+                kpi_1_sub: "支持两相沸腾换热",
+                kpi_2_label: "刚体精度 (Rigid)",
+                kpi_2_sub: "线缆/管路柔性动力学",
+                kpi_3_label: "世界级标准",
+                kpi_3_sub: "兼容 Meta/Google 架构",
+                kpi_4_label: "实时耦合效率",
+                kpi_4_sub: "AI 代理模型加速",
+                radar_title: "技术能力：刚流耦合 vs 传统仿真",
+                radar_caption: "图表：本平台在多物理场耦合维度的突破。",
+                radar_our: "ADS 耦合平台",
+                radar_trad: "传统单物理场软件",
+                radar_labels: ['热流体精度', '机械刚体精度', '耦合实时性', 'OCP兼容性', '大规模集群'],
+                physics_title: "双核物理引擎架构",
+                physics_desc: "系统底层集成了两套顶尖求解器：处理热与流动的 **Fluid Core**，与处理结构、碰撞与震动的 **Rigid Core**。通过 FSI (Fluid-Structure Interaction) 接口实现实时数据交换。",
+                tab_fluid: "流体引擎 (Fluid)",
+                tab_rigid: "刚体引擎 (Rigid)",
+                phys_solver_stats: "求解器指标",
+                stat_precision: "计算精度",
+                stat_speed: "实时性 (FPS)",
+                app_title: "液冷与硬件应用场景",
+                app_desc: "将刚体与流体技术应用于实际的 OCP 硬件标准。不仅模拟散热，还模拟安装过程中的机械应力与运行中的震动风险。",
+                card_1_desc: "OCP ORv3 盲插接头仿真。不仅计算流阻(Fluid)，还计算插拔力与密封圈磨损(Rigid)。",
+                card_2_desc: "模拟液体沸腾(Phase Change)。气泡上升产生的流场扰动会引起细微的组件震动(Coupling)。",
+                card_3_desc: "服务器热插拔仿真。机械臂操作重型液冷服务器时的刚体动力学与流体管路牵引。",
+                roadmap_title: "研发里程碑 (刚柔并进)",
+                roadmap_desc: "技术演进路线明确区分流体热学突破与机械刚体突破，最终实现全耦合。",
+                roadmap_phase_fluid: "🌊 流体突破",
+                roadmap_phase_rigid: "⚙️ 刚体突破",
+                sim_title: "刚柔耦合数字孪生演示",
+                sim_desc: "此演示展示了高流速带来的双刃剑效应：提高流速 (Fluid) 可以降低芯片温度，但会增加管路震动与接头应力 (Rigid)。",
+                sim_flow_label: "冷却液流速 (Flow Rate)",
+                sim_mech_stress: "机械应力监测 (Mechanical Stress)",
+                footer_title: "AI Data Center Simulation Project",
+                footer_subtitle: "Rigid-Fluid Coupling | OCP Standards | Military Grade"
+            },
+            en: {
+                header_subtitle: "Rigid-Fluid Coupling Platform",
+                nav_overview: "Strategy",
+                nav_physics: "Physics Core",
+                nav_app: "Applications",
+                nav_roadmap: "Milestones",
+                nav_sim: "Coupling Demo",
+                overview_title: "Strategy: World-Class Multi-Physics Sim",
+                overview_desc: "Building a military-grade platform benchmarking ANSYS/Dassault. The core breakthrough is **Fluid-Structure Interaction (FSI)**: Accurately calculating OCP micro-channel cooling (Fluid) while simulating pipe vibration, rack load, and robotics (Rigid).",
+                kpi_1_label: "Fluid Accuracy",
+                kpi_1_sub: "Two-Phase Boiling Support",
+                kpi_2_label: "Rigid Accuracy",
+                kpi_2_sub: "Cable/Hose Dynamics",
+                kpi_3_label: "World Standards",
+                kpi_3_sub: "Meta/Google Compatible",
+                kpi_4_label: "Coupling Efficiency",
+                kpi_4_sub: "AI Surrogate Accel",
+                radar_title: "Capabilities: Coupled vs Traditional",
+                radar_caption: "Chart: Breakthroughs in multi-physics coupling.",
+                radar_our: "ADS Coupled Platform",
+                radar_trad: "Traditional Single-Physics",
+                radar_labels: ['Fluid Accuracy', 'Rigid Accuracy', 'Coupling Speed', 'OCP Compat', 'Cluster Scale'],
+                physics_title: "Dual-Core Physics Architecture",
+                physics_desc: "Underlying architecture integrates two top-tier solvers: **Fluid Core** for thermal/flow, and **Rigid Core** for structure/collision. Real-time exchange via FSI interface.",
+                tab_fluid: "Fluid Engine",
+                tab_rigid: "Rigid Engine",
+                phys_solver_stats: "Solver Metrics",
+                stat_precision: "Precision",
+                stat_speed: "Real-time (FPS)",
+                app_title: "Hardware Applications",
+                app_desc: "Applying rigid & fluid tech to OCP hardware. Simulating not just cooling, but mechanical stress during installation and vibration risks during operation.",
+                card_1_desc: "OCP ORv3 Blind Mate. Calculating flow resistance (Fluid) AND insertion force/seal wear (Rigid).",
+                card_2_desc: "Simulating boiling (Phase Change). Flow disturbance from rising bubbles causes component micro-vibration (Coupling).",
+                card_3_desc: "Hot-swap Sim. Rigid body dynamics of robotic arms handling heavy servers with fluid hose traction.",
+                roadmap_title: "R&D Milestones (Dual Path)",
+                roadmap_desc: "Evolution path clearly distinguishing Fluid Thermal breakthroughs and Mechanical Rigid breakthroughs, leading to full coupling.",
+                roadmap_phase_fluid: "🌊 Fluid Milestone",
+                roadmap_phase_rigid: "⚙️ Rigid Milestone",
+                sim_title: "Rigid-Fluid Digital Twin Demo",
+                sim_desc: "Demo showing the double-edged sword of high flow: Increasing flow (Fluid) lowers chip temp, but increases pipe vibration and stress (Rigid).",
+                sim_flow_label: "Coolant Flow Rate",
+                sim_mech_stress: "Mechanical Stress Monitor",
+                footer_title: "AI Data Center Simulation Project",
+                footer_subtitle: "Rigid-Fluid Coupling | OCP Standards | Military Grade"
+            }
+        };
+
+        // --- CONTENT DATA ---
+
+        const physicsContent = {
+            fluid: {
+                title: { zh: "Lattice Boltzmann Method (LBM)", en: "Lattice Boltzmann Method (LBM)" },
+                desc: { 
+                    zh: "针对 OCP 冷板微通道与浸没式冷却设计。相比传统 FVM，LBM 在处理复杂边界（如多孔介质、密集散热鳍片）时效率提升 10 倍，且天然支持 GPU 并行加速。",
+                    en: "Designed for OCP cold plates and immersion. LBM is 10x more efficient than FVM for complex boundaries (porous media, dense fins) and natively supports GPU acceleration." 
+                },
+                features: [
+                    { title: {zh:"多相流 VOF", en:"Multi-phase VOF"}, text: {zh:"精确捕捉气液界面，模拟液体沸腾。", en:"Precise gas-liquid interface tracking for boiling."} },
+                    { title: {zh:"大涡模拟 LES", en:"LES Turbulence"}, text: {zh:"高保真湍流细节，消除数值粘性。", en:"High-fidelity turbulence, removing numerical viscosity."} }
+                ],
+                stats: { precision: 95, speed: 85 },
+                color: "bg-blue-600",
+                barColor: "bg-blue-600"
+            },
+            rigid: {
+                title: { zh: "Extended Position Based Dynamics (XPBD)", en: "Extended Position Based Dynamics (XPBD)" },
+                desc: { 
+                    zh: "专为高稳定性刚体与柔性体设计。相比 FEM (有限元)，XPBD 在保证工程精度的同时，能以 60FPS 实时模拟数万根线缆、软管的纠缠与碰撞，以及机架受到地震波时的结构响应。",
+                    en: "Designed for stable rigid & soft bodies. Unlike FEM, XPBD simulates 10k+ cables/hoses entanglement and rack seismic response at 60FPS with engineering precision." 
+                },
+                features: [
+                    { title: {zh:"柔性体 Cosserat Rod", en:"Cosserat Rods"}, text: {zh:"模拟液冷管路在流体冲击下的抖动。", en:"Simulating coolant hose jitter under fluid impact."} },
+                    { title: {zh:"多体接触 Contact", en:"Multi-body Contact"}, text: {zh:"机器人机械臂与服务器导轨的摩擦。", en:"Friction between robotic arm and server rails."} }
+                ],
+                stats: { precision: 80, speed: 95 },
+                color: "bg-orange-600",
+                barColor: "bg-orange-600"
+            }
+        };
+
+        const roadmapData = [
+            {
+                year: "2025 Q1",
+                type: "fluid",
+                title: { zh: "LBM 单相流求解器", en: "LBM Single-Phase Solver" },
+                desc: { zh: "完成 OCP 冷板流阻特性验证。", en: "OCP Cold Plate flow resistance validation." }
+            },
+            {
+                year: "2025 Q3",
+                type: "rigid",
+                title: { zh: "XPBD 线缆动力学", en: "XPBD Cable Dynamics" },
+                desc: { zh: "实现 5000+ 根线缆的实时防缠绕仿真。", en: "Real-time anti-tangling sim for 5000+ cables." }
+            },
+            {
+                year: "2026 Q1",
+                type: "coupled",
+                title: { zh: "单向刚流耦合 (One-way FSI)", en: "One-way FSI" },
+                desc: { zh: "流体压力驱动管路变形（单向影响）。", en: "Fluid pressure driving pipe deformation." }
+            },
+            {
+                year: "2026 Q4",
+                type: "coupled",
+                title: { zh: "双向强耦合 (Two-way FSI)", en: "Two-way Strong FSI" },
+                desc: { zh: "管路震动反过来影响流场分布，军工级精度。", en: "Pipe vibration affecting flow field. Military grade." }
+            }
+        ];
+
+        // --- APP LOGIC ---
+
+        // 1. Language Toggle
+        function initLanguage() {
+            document.getElementById('lang-toggle').addEventListener('click', () => {
+                currentLang = currentLang === 'zh' ? 'en' : 'zh';
+                updateText();
+                renderPhysicsSection('fluid'); // Reset to fluid default
+                renderRoadmap();
+                updateRadarChart();
+            });
+        }
+
+        function updateText() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) el.innerText = i18n[currentLang][key];
+            });
+        }
+
+        // 2. Physics Tabs
+        function switchPhysicsTab(type, btn) {
+            renderPhysicsSection(type);
+            
+            // Reset Styles
+            document.getElementById('tab-fluid').className = "flex-1 py-4 text-center font-bold text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors";
+            document.getElementById('tab-rigid').className = "flex-1 py-4 text-center font-bold text-slate-500 hover:text-orange-600 hover:bg-orange-50 transition-colors";
+
+            // Active Style
+            if(type === 'fluid') {
+                btn.className = "flex-1 py-4 text-center font-bold text-blue-600 border-b-2 border-blue-600 bg-blue-50";
+            } else {
+                btn.className = "flex-1 py-4 text-center font-bold text-orange-600 border-b-2 border-orange-600 bg-orange-50";
+            }
+        }
+
+        function renderPhysicsSection(type) {
+            const data = physicsContent[type];
+            document.getElementById('phys-title').innerText = data.title[currentLang];
+            document.getElementById('phys-desc').innerText = data.desc[currentLang];
+            document.getElementById('phys-title').className = `text-xl font-bold ${type === 'fluid' ? 'text-blue-800' : 'text-orange-800'}`;
+            
+            document.getElementById('phys-features').innerHTML = data.features.map(f => `
+                <div class="bg-white p-4 rounded border border-slate-200">
+                    <h5 class="font-bold text-slate-800 text-sm mb-1">${f.title[currentLang]}</h5>
+                    <p class="text-xs text-slate-500">${f.text[currentLang]}</p>
+                </div>
+            `).join('');
+
+            // Bars
+            document.getElementById('bar-precision').style.width = data.stats.precision + '%';
+            document.getElementById('bar-precision').className = `h-2 rounded-full transition-all duration-500 ${data.barColor}`;
+            document.getElementById('bar-speed').style.width = data.stats.speed + '%';
+        }
+
+        // 3. Roadmap Render
+        function renderRoadmap() {
+            const container = document.getElementById('roadmap-container');
+            container.innerHTML = roadmapData.map(item => {
+                let iconColor = "bg-slate-400";
+                if(item.type === 'fluid') iconColor = "bg-blue-500";
+                if(item.type === 'rigid') iconColor = "bg-orange-500";
+                if(item.type === 'coupled') iconColor = "bg-purple-600";
+
+                let typeLabel = "";
+                if(item.type === 'fluid') typeLabel = i18n[currentLang].roadmap_phase_fluid;
+                if(item.type === 'rigid') typeLabel = i18n[currentLang].roadmap_phase_rigid;
+
+                return `
+                <div class="relative z-10 group">
+                    <div class="absolute -left-[43px] top-1 w-10 text-xs font-bold text-slate-400 text-right">${item.year}</div>
+                    <div class="absolute -left-[24px] top-1.5 w-3 h-3 ${iconColor} rounded-full ring-4 ring-white"></div>
+                    <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm mb-6 hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-start mb-1">
+                            <h4 class="font-bold text-slate-800">${item.title[currentLang]}</h4>
+                            ${typeLabel ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">${typeLabel}</span>` : ''}
+                        </div>
+                        <p class="text-sm text-slate-600">${item.desc[currentLang]}</p>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // 4. Charts
+        let radarChart;
+        function initCharts() {
+            const ctx = document.getElementById('kpiRadarChart').getContext('2d');
+            radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: i18n[currentLang].radar_labels,
+                    datasets: [
+                        {
+                            label: i18n[currentLang].radar_our,
+                            data: [90, 85, 80, 95, 80],
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)', // Blue
+                            borderColor: '#3b82f6',
+                            pointBackgroundColor: '#3b82f6'
+                        },
+                        {
+                            label: i18n[currentLang].radar_trad,
+                            data: [80, 20, 10, 30, 40], // Good at fluid, bad at rigid/coupling
+                            backgroundColor: 'rgba(148, 163, 184, 0.2)', // Slate
+                            borderColor: '#94a3b8',
+                            borderDash: [5,5],
+                            pointBackgroundColor: 'transparent',
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    scales: { r: { suggestedMin: 0, suggestedMax: 100 } }
+                }
+            });
+        }
+
+        function updateRadarChart() {
+            radarChart.data.labels = i18n[currentLang].radar_labels;
+            radarChart.data.datasets[0].label = i18n[currentLang].radar_our;
+            radarChart.data.datasets[1].label = i18n[currentLang].radar_trad;
+            radarChart.update();
+        }
+
+        // 5. Simulation Logic
+        function initSimulation() {
+            const slider = document.getElementById('flow-slider');
+            
+            const update = () => {
+                const flow = parseInt(slider.value); // 10 - 100
+                document.getElementById('flow-val').innerText = `${flow} L/min`;
+
+                // Physics Model:
+                // Higher Flow -> Lower Chip Temp (Good)
+                // Higher Flow -> Higher Vibration (Bad - Rigid Body dynamics)
+                // Higher Flow -> Higher Leak Risk (Bad - Coupling failure)
+                
+                const chipTemp = 90 - (flow * 0.5); // Simple linear cooling
+                const vibration = Math.pow(flow, 1.5) / 20; // Exp increase
+                const risk = Math.pow(flow, 1.8) / 1000; // Exp risk
+
+                // Update UI Numbers
+                document.getElementById('chip-temp').innerText = `${chipTemp.toFixed(1)}°C`;
+                document.getElementById('vib-val').innerText = `${vibration.toFixed(1)} Hz`;
+                document.getElementById('risk-val').innerText = `${risk.toFixed(1)}%`;
+                document.getElementById('pue-val').innerText = (1.05 + (flow/1000)).toFixed(3); // Pump energy adds to PUE
+
+                // Update Bars
+                const vibWidth = Math.min(100, vibration * 2); 
+                document.getElementById('vib-bar').style.width = `${vibWidth}%`;
+                
+                const riskWidth = Math.min(100, risk * 10);
+                document.getElementById('risk-bar').style.width = `${riskWidth}%`;
+                
+                // Status Logic
+                const statusBox = document.getElementById('status-box');
+                if (risk > 2.0) {
+                    statusBox.innerText = "CRITICAL WARNING: HIGH VIBRATION & LEAK RISK";
+                    statusBox.className = "text-sm font-bold p-3 rounded bg-red-500 text-white text-center transition-colors duration-300 animate-pulse";
+                } else if (flow > 70) {
+                    statusBox.innerText = "Warning: Mechanical Stress High";
+                    statusBox.className = "text-sm font-bold p-3 rounded bg-orange-100 text-orange-800 text-center transition-colors duration-300";
+                } else {
+                    statusBox.innerText = "System Stable";
+                    statusBox.className = "text-sm font-medium p-3 rounded bg-emerald-100 text-emerald-800 text-center transition-colors duration-300";
+                }
+
+                // Update Plotly Heatmap
+                // We add "Noise" to the heatmap to visualize vibration
+                updateHeatmap(chipTemp, vibration);
+            }
+
+            slider.addEventListener('input', update);
+            
+            // Initial Plot
+            const data = [{
+                z: generateHeatmapData(70, 0),
+                type: 'heatmap',
+                colorscale: 'RdBu',
+                reversescale: true,
+                zmin: 30, zmax: 100
+            }];
+            
+            const layout = {
+                margin: {t:20, b:20, l:20, r:20},
+                xaxis: {visible: false},
+                yaxis: {visible: false}
+            };
+            
+            Plotly.newPlot('coupledChart', data, layout, {responsive: true, displayModeBar: false});
+            
+            // Initial Trigger
+            update();
+
+            function updateHeatmap(baseTemp, vib) {
+                const newData = generateHeatmapData(baseTemp, vib);
+                Plotly.react('coupledChart', [{z: newData, type: 'heatmap', colorscale: 'RdBu', reversescale: true, zmin: 30, zmax: 100}], layout, {responsive: true, displayModeBar: false});
+            }
+
+            function generateHeatmapData(base, noiseLevel) {
+                // 10x10 Grid
+                let z = [];
+                for(let i=0; i<10; i++) {
+                    let row = [];
+                    for(let j=0; j<10; j++) {
+                        // Center is hotter
+                        let dist = Math.sqrt(Math.pow(i-4.5, 2) + Math.pow(j-4.5, 2));
+                        let val = base + (5 - dist)*2;
+                        // Add Vibration Noise (Visualizing instability)
+                        let noise = (Math.random() - 0.5) * noiseLevel; 
+                        row.push(val + noise);
+                    }
+                    z.push(row);
+                }
+                return z;
+            }
+        }
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initLanguage();
+            renderPhysicsSection('fluid'); // Default
+            renderRoadmap();
+            initCharts();
+            initSimulation();
+        });
+
+    </script>
+</body>
+</html>
